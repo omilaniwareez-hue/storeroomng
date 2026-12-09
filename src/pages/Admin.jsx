@@ -69,8 +69,15 @@ export default function Admin() {
 
   const fetchOrders = async () => {
     setLoadingOrders(true);
-    const { data } = await supabase.from('orders').select('*').order('created_at', { ascending: false });
+    // LIMIT TO 50 MOST RECENT ORDERS SO THE PAGE STAYS FAST
+    const { data, error } = await supabase
+      .from('orders')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50);
+      
     if (data) setOrders(data);
+    if (error) console.error("Error fetching orders:", error);
     setLoadingOrders(false);
   };
 
@@ -161,13 +168,9 @@ export default function Admin() {
     }]);
 
     if (error) alert(error.message);
-    else {
-      setNewCode(''); setNewPct('');
-      fetchDiscounts();
-    }
+    else { setNewCode(''); setNewPct(''); fetchDiscounts(); }
   };
 
-  // USING 'code' INSTEAD OF 'id' HERE
   const toggleDiscount = async (code, currentStatus) => {
     await supabase.from('discounts').update({ active: !currentStatus }).eq('code', code);
     fetchDiscounts();
@@ -356,7 +359,6 @@ export default function Admin() {
                         <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-stone">{d.percentage}% off</p>
                       </div>
                       <div className="flex gap-4 items-center">
-                        {/* PASSING 'd.code' INSTEAD OF 'd.id' */}
                         <button onClick={() => toggleDiscount(d.code, d.active)} className={`text-[10px] font-semibold uppercase tracking-[0.16em] px-3 py-1 border ${d.active ? 'border-sage text-sage bg-sage/10' : 'border-stone text-stone'}`}>
                           {d.active ? 'Active' : 'Disabled'}
                         </button>

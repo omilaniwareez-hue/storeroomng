@@ -16,15 +16,25 @@ export default function TrackOrder() {
     setError('');
     setOrder(null); 
 
+    // Clean the inputs to prevent spaces or lowercase issues
+    const searchId = orderId.trim().toUpperCase();
+    const searchPhone = phone.trim();
+
+    // We use .ilike for the ID so it matches regardless of case, and .eq for the exact phone
     const { data, error } = await supabase
       .from('orders')
       .select('*')
-      .eq('order_ref', orderId.trim())
-      .eq('phone', phone.trim())
-      .single();
+      .ilike('order_ref', searchId) 
+      .eq('phone', searchPhone);
 
-    if (error) setError('Order not found. Please check your Order ID and Phone Number.');
-    else setOrder(data);
+    if (error) {
+      console.error("Track Error:", error);
+      setError('Something went wrong. Please try again.');
+    } else if (!data || data.length === 0) {
+      setError('Order not found. Please check your Order ID (e.g., SR-84920) and Phone Number.');
+    } else {
+      setOrder(data[0]); // Successfully found the order
+    }
     setLoading(false);
   };
 
@@ -43,7 +53,7 @@ export default function TrackOrder() {
           <div className="grid md:grid-cols-2 gap-6">
             <div>
               <label className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-espresso mb-2">Order ID</label>
-              <input required type="text" placeholder="e.g. SR-84920" value={orderId} onChange={e => setOrderId(e.target.value)} className="w-full border-b border-espresso/30 bg-transparent py-2 text-base text-espresso outline-none focus:border-espresso" />
+              <input required type="text" placeholder="e.g. SR-84920" value={orderId} onChange={e => setOrderId(e.target.value)} className="w-full border-b border-espresso/30 bg-transparent py-2 text-base text-espresso outline-none focus:border-espresso uppercase" />
             </div>
             <div>
               <label className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-espresso mb-2">Phone Number</label>
@@ -77,7 +87,10 @@ export default function TrackOrder() {
               <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-stone mb-2">Items</p>
               <ul className="space-y-2">
                 {order.items.map((item, i) => (
-                  <li key={i} className="flex justify-between text-sm border-b border-espresso/5 pb-2 text-stone"><span>{item.name}</span><span className="font-medium text-espresso">{formatNaira(item.price)}</span></li>
+                  <li key={i} className="flex justify-between text-sm border-b border-espresso/5 pb-2 text-stone">
+                    <span>{item.name}</span>
+                    <span className="font-medium text-espresso">{formatNaira(item.price)}</span>
+                  </li>
                 ))}
               </ul>
             </div>
