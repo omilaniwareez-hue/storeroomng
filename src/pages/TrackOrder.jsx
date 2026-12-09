@@ -16,23 +16,33 @@ export default function TrackOrder() {
     setError('');
     setOrder(null); 
 
-    const cleanId = orderId.trim().toUpperCase();
-    const cleanPhone = phone.trim();
+    // 1. Strip out EVERYTHING except letters and numbers from the ID
+    const cleanId = orderId.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
 
-    // Using .like() ignores hidden spaces at the end of the string
+    // 2. Strip out EVERYTHING except numbers from the phone number
+    const cleanPhone = phone.replace(/\D/g, '');
+
+    // Fetch by ID only
     const { data, error } = await supabase
       .from('orders')
       .select('*')
-      .like('order_ref', `%${cleanId}%`)
-      .like('phone', `%${cleanPhone}%`);
+      .ilike('order_ref', `%${cleanId}%`);
 
     if (error) {
-      console.error("Track Error:", error);
+      console.error(error);
       setError('Something went wrong. Please try again.');
     } else if (!data || data.length === 0) {
-      setError('Order not found. Please check your Order ID and Phone Number.');
+      setError('Order not found. Please check your Order ID.');
     } else {
-      setOrder(data[0]); 
+      // Manually check the phone number ignoring all spaces and hidden characters
+      const foundOrder = data[0];
+      const dbPhone = (foundOrder.phone || '').replace(/\D/g, '');
+      
+      if (dbPhone !== cleanPhone) {
+        setError('Order found, but the phone number does not match.');
+      } else {
+        setOrder(foundOrder);
+      }
     }
     setLoading(false);
   };
