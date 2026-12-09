@@ -87,8 +87,16 @@ export default function CartDrawer() {
     }
     message += `%0A*Total: ${naira(cartTotal)}*%0A%0APlease let me know how to proceed with payment.`;
 
-    window.open(`https://wa.me/${WA}?text=${message}`, '_blank');
-    
+    // iOS Safari Friendly way to open WhatsApp
+    const waUrl = `https://wa.me/${WA}?text=${message}`;
+    const link = document.createElement('a');
+    link.href = waUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
     setLoading(false);
     setIsCartOpen(false);
   };
@@ -138,7 +146,7 @@ export default function CartDrawer() {
                 placeholder="Discount code" 
                 value={discountCode} 
                 onChange={e => setDiscountCode(e.target.value)} 
-                className="w-full bg-transparent text-sm text-espresso outline-none placeholder:text-stone/60" 
+                className="w-full bg-transparent text-sm text-espresso outline-none placeholder:text-stone/60 uppercase" 
               />
               <button type="button" onClick={applyDiscount} className="text-[10px] font-semibold uppercase tracking-[0.16em] text-espresso hover:text-clay">Apply</button>
             </div>
