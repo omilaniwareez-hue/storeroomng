@@ -8,23 +8,30 @@ export default function Admin() {
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const [activeTab, setActiveTab] = useState('add-product');
 
+  // Product State
   const [formData, setFormData] = useState({
     name: '', price: '', category: "Women's Bags", 
     is_new: false, is_best_seller: false, deadline: '',
     description: '', sizes: '', colors: ''
   });
-  
   const [imageFile, setImageFile] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [existingImage, setExistingImage] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
-
   const [products, setProducts] = useState([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
+
+  // Orders State
   const [orders, setOrders] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [pendingStatus, setPendingStatus] = useState({});
+
+  // Discounts State
+  const [discounts, setDiscounts] = useState([]);
+  const [newCode, setNewCode] = useState('');
+  const [newPct, setNewPct] = useState('');
+  const [loadingDiscounts, setLoadingDiscounts] = useState(false);
 
   const categories = [
     "Women's Bags", "Men's Bags", "Sneakers", "Heels & Sandals", 
@@ -38,7 +45,7 @@ export default function Admin() {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) navigate('/login');
       else if (session.user.user_metadata.role !== 'admin') {
-        alert("Access Denied. Only Admins can access this page.");
+        alert("Access Denied.");
         navigate('/');
       } else {
         setSession(session);
@@ -50,25 +57,28 @@ export default function Admin() {
   useEffect(() => {
     if (activeTab === 'manage-products') fetchProducts();
     if (activeTab === 'orders') fetchOrders();
+    if (activeTab === 'discounts') fetchDiscounts();
   }, [activeTab]);
 
   const fetchProducts = async () => {
     setLoadingProducts(true);
-    const { data, error } = await supabase.from('products').select('*').order('created_at', { ascending: false });
-    if (!error) setProducts(data);
+    const { data } = await supabase.from('products').select('*').order('created_at', { ascending: false });
+    if (data) setProducts(data);
     setLoadingProducts(false);
   };
 
   const fetchOrders = async () => {
     setLoadingOrders(true);
-    const { data, error } = await supabase.from('orders').select('*').order('created_at', { ascending: false });
-    if (!error) setOrders(data);
+    const { data } = await supabase.from('orders').select('*').order('created_at', { ascending: false });
+    if (data) setOrders(data);
     setLoadingOrders(false);
   };
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    navigate('/login');
+  const fetchDiscounts = async () => {
+    setLoadingDiscounts(true);
+    const { data } = await supabase.from('discounts').select('*').order('code', { ascending: true });
+    if (data) setDiscounts(data);
+    setLoadingDiscounts(false);
   };
 
   const handleSaveProduct = async (e) => {
@@ -77,63 +87,39 @@ export default function Admin() {
     setMessage('');
 
     let imageUrl = existingImage;
-
     if (imageFile) {
       const fileExt = imageFile.name.split('.').pop();
       const fileName = `${Date.now()}.${fileExt}`;
       const { error: uploadError } = await supabase.storage.from('product-images').upload(fileName, imageFile);
-      
-      if (uploadError) {
-        setMessage(`Image Upload Error: ${uploadError.message}`);
-        setLoading(false);
-        return;
-      }
+      if (uploadError) { setMessage(`Image Error: ${uploadError.message}`); setLoading(false); return; }
       const { data: urlData } = supabase.storage.from('product-images').getPublicUrl(fileName);
       imageUrl = urlData.publicUrl;
     }
 
-    if (!imageUrl) {
-      setMessage("Please upload an image.");
-      setLoading(false);
-      return;
-    }
+    if (!imageUrl) { setMessage("Please upload an image."); setLoading(false); return; }
 
     const sizesArray = formData.sizes ? formData.sizes.split(',').map(s => s.trim()) : null;
     const colorsArray = formData.colors ? formData.colors.split(',').map(c => c.trim()) : null;
 
-    const productPayload = {
-      name: formData.name,
-      price: Number(formData.price),
-      category: formData.category,
-      image: imageUrl,
-      is_new: formData.is_new,
-      is_best_seller: formData.is_best_seller,
-      deadline: formData.deadline || null,
-      description: formData.description,
-      sizes: sizesArray,
-      colors: colorsArray
+    const payload = {
+      name: formData.name, price: Number(formData.price), category: formData.category,
+      image: imageUrl, is_new: formData.is_new, is_best_seller: formData.is_best_seller,
+      deadline: formData.deadline || null, description: formData.description,
+      sizes: sizesArray, colors: colorsArray
     };
 
     let error;
-    if (editingId) {
-      ({ error } = await supabase.from('products').update(productPayload).eq('id', editingId));
-    } else {
-      ({ error } = await supabase.from('products').insert([productPayload]));
-    }
+    if (editingId) { ({ error } = await supabase.from('products').update(payload).eq('id', editingId)); }
+    else { ({ error } = await supabase.from('products').insert([payload])); }
 
     if (error) setMessage(`Error: ${error.message}`);
-    else {
-      setMessage(editingId ? 'Product updated!' : 'Product added!');
-      resetForm();
-    }
+    else { setMessage(editingId ? 'Product updated!' : 'Product added!'); resetForm(); }
     setLoading(false);
   };
 
   const resetForm = () => {
     setFormData({ name: '', price: '', category: "Women's Bags", is_new: false, is_best_seller: false, deadline: '', description: '', sizes: '', colors: '' });
-    setImageFile(null);
-    setExistingImage('');
-    setEditingId(null);
+    setImageFile(null); setExistingImage(''); setEditingId(null);
     if (activeTab === 'manage-products') fetchProducts();
   };
 
@@ -146,27 +132,51 @@ export default function Admin() {
       sizes: product.sizes ? product.sizes.join(', ') : '',
       colors: product.colors ? product.colors.join(', ') : ''
     });
-    setExistingImage(product.image);
-    setImageFile(null);
-    setEditingId(product.id);
-    setActiveTab('add-product');
+    setExistingImage(product.image); setImageFile(null); setEditingId(product.id); setActiveTab('add-product');
   };
 
   const handleDeleteProduct = async (id) => {
     if (!confirm("Delete this product permanently?")) return;
-    const { error } = await supabase.from('products').delete().eq('id', id);
-    if (error) alert("Error: " + error.message);
-    else fetchProducts();
+    await supabase.from('products').delete().eq('id', id);
+    fetchProducts();
   };
 
   const updateOrderStatus = async (id) => {
     const newStatus = pendingStatus[id];
     if (!newStatus) return; 
-    const { error } = await supabase.from('orders').update({ status: newStatus }).eq('id', id);
-    if (!error) {
-      setOrders(orders.map(o => o.id === id ? { ...o, status: newStatus } : o));
-      setPendingStatus(prev => ({ ...prev, [id]: '' }));
+    await supabase.from('orders').update({ status: newStatus }).eq('id', id);
+    setOrders(orders.map(o => o.id === id ? { ...o, status: newStatus } : o));
+    setPendingStatus(prev => ({ ...prev, [id]: '' }));
+  };
+
+  // DISCOUNT FUNCTIONS
+  const handleAddDiscount = async (e) => {
+    e.preventDefault();
+    if (!newCode || !newPct) return;
+    
+    const { error } = await supabase.from('discounts').insert([{
+      code: newCode.toUpperCase().trim(),
+      percentage: Number(newPct),
+      active: true
+    }]);
+
+    if (error) alert(error.message);
+    else {
+      setNewCode(''); setNewPct('');
+      fetchDiscounts();
     }
+  };
+
+  // USING 'code' INSTEAD OF 'id' HERE
+  const toggleDiscount = async (code, currentStatus) => {
+    await supabase.from('discounts').update({ active: !currentStatus }).eq('code', code);
+    fetchDiscounts();
+  };
+
+  const deleteDiscount = async (code) => {
+    if (!confirm("Delete this discount code?")) return;
+    await supabase.from('discounts').delete().eq('code', code);
+    fetchDiscounts();
   };
 
   if (isCheckingAuth) return <div className="p-20 text-center font-display text-2xl">Verifying Admin Access...</div>;
@@ -180,7 +190,7 @@ export default function Admin() {
           <h1 className="text-2xl font-display tracking-[-0.02em]">StoreroomNG Admin</h1>
           <div className="flex gap-6 items-center text-[10px] font-semibold uppercase tracking-[0.16em]">
             <Link to="/" className="hover:text-clay transition">← Back to Store</Link>
-            <button onClick={handleLogout} className="text-cream/60 hover:text-cream transition">Logout</button>
+            <button onClick={async () => { await supabase.auth.signOut(); navigate('/login'); }} className="text-cream/60 hover:text-cream transition">Logout</button>
           </div>
         </div>
 
@@ -189,24 +199,26 @@ export default function Admin() {
             {editingId ? 'Edit Product' : 'Add Product'}
           </button>
           <button onClick={() => setActiveTab('manage-products')} className={`flex-1 py-4 px-4 text-[10px] font-semibold uppercase tracking-[0.16em] whitespace-nowrap transition border-b-2 ${activeTab === 'manage-products' ? 'border-clay text-espresso' : 'border-transparent text-stone hover:text-espresso'}`}>
-            Manage Products
+            Products
           </button>
           <button onClick={() => setActiveTab('orders')} className={`flex-1 py-4 px-4 text-[10px] font-semibold uppercase tracking-[0.16em] whitespace-nowrap transition border-b-2 ${activeTab === 'orders' ? 'border-clay text-espresso' : 'border-transparent text-stone hover:text-espresso'}`}>
             Orders
           </button>
+          <button onClick={() => setActiveTab('discounts')} className={`flex-1 py-4 px-4 text-[10px] font-semibold uppercase tracking-[0.16em] whitespace-nowrap transition border-b-2 ${activeTab === 'discounts' ? 'border-clay text-espresso' : 'border-transparent text-stone hover:text-espresso'}`}>
+            Discounts
+          </button>
         </div>
 
         <div className="p-6 md:p-8">
+          
           {activeTab === 'add-product' && (
             <div>
               {message && <div className={`p-3 mb-6 text-sm font-medium border-l-2 ${message.includes('Error') || message.includes('Please') ? 'bg-clay/10 border-clay text-clay' : 'bg-sage/10 border-sage text-sage'}`}>{message}</div>}
-              
               <form onSubmit={handleSaveProduct} className="space-y-6 max-w-2xl">
                 <div>
                   <label className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-espresso mb-2">Product Name</label>
                   <input required type="text" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="w-full border-b border-espresso/30 bg-transparent py-2 text-sm text-espresso outline-none focus:border-espresso" />
                 </div>
-
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
                     <label className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-espresso mb-2">Price (₦)</label>
@@ -219,7 +231,6 @@ export default function Admin() {
                     </select>
                   </div>
                 </div>
-
                 <div>
                   <label className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-espresso mb-2">Product Image</label>
                   {existingImage && !imageFile && (
@@ -230,12 +241,10 @@ export default function Admin() {
                   )}
                   <input type="file" accept="image/*" onChange={(e) => setImageFile(e.target.files[0])} className="w-full border-b border-espresso/30 bg-transparent py-2 text-sm text-espresso outline-none focus:border-espresso" />
                 </div>
-
                 <div>
                   <label className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-espresso mb-2">Description</label>
                   <textarea required rows="3" value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} className="w-full border-b border-espresso/30 bg-transparent py-2 text-sm text-espresso outline-none focus:border-espresso"></textarea>
                 </div>
-
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
                     <label className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-espresso mb-2">Sizes (Comma separated)</label>
@@ -246,26 +255,17 @@ export default function Admin() {
                     <input type="text" value={formData.colors} onChange={e => setFormData({...formData, colors: e.target.value})} className="w-full border-b border-espresso/30 bg-transparent py-2 text-sm text-espresso outline-none focus:border-espresso" placeholder="e.g. Black, White, Red" />
                   </div>
                 </div>
-
                 <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-espresso mb-2">Deadline (Optional - Factory Deals)</label>
+                  <label className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-espresso mb-2">Deadline (Optional)</label>
                   <input type="datetime-local" value={formData.deadline} onChange={e => setFormData({...formData, deadline: e.target.value})} className="w-full border-b border-espresso/30 bg-transparent py-2 text-sm text-espresso outline-none focus:border-espresso" />
                 </div>
-
                 <div className="flex gap-6 pt-2">
                   <label className="flex items-center gap-2 cursor-pointer text-sm text-espresso"><input type="checkbox" checked={formData.is_new} onChange={e => setFormData({...formData, is_new: e.target.checked})} className="w-4 h-4 accent-clay" />New Arrival</label>
                   <label className="flex items-center gap-2 cursor-pointer text-sm text-espresso"><input type="checkbox" checked={formData.is_best_seller} onChange={e => setFormData({...formData, is_best_seller: e.target.checked})} className="w-4 h-4 accent-clay" />Best Seller</label>
                 </div>
-
                 <div className="flex flex-col md:flex-row gap-4 mt-6">
-                  <button disabled={loading} type="submit" className="btn px-8 py-3.5">
-                    {loading ? 'Saving...' : editingId ? 'Update Product' : 'Add Product'}
-                  </button>
-                  {editingId && (
-                    <button type="button" onClick={resetForm} className="btn-ghost px-8 py-3.5 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors">
-                      Cancel
-                    </button>
-                  )}
+                  <button disabled={loading} type="submit" className="btn px-8 py-3.5">{loading ? 'Saving...' : editingId ? 'Update Product' : 'Add Product'}</button>
+                  {editingId && <button type="button" onClick={resetForm} className="btn-ghost px-8 py-3.5 text-[10px] font-semibold uppercase tracking-[0.16em]">Cancel</button>}
                 </div>
               </form>
             </div>
@@ -308,9 +308,7 @@ export default function Admin() {
                         <div className="text-left md:text-right w-full md:w-auto">
                           <p className="font-display text-xl text-espresso mb-2">{naira(order.total_price)}</p>
                           <div className="mb-3">
-                            <span className="px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] border border-espresso/20 text-espresso">
-                              {order.status}
-                            </span>
+                            <span className="px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] border border-espresso/20 text-espresso">{order.status}</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <select value={pendingStatus[order.id] || order.status} onChange={(e) => setPendingStatus({ ...pendingStatus, [order.id]: e.target.value })} className="p-2 text-[10px] font-semibold uppercase tracking-[0.16em] border border-espresso/20 bg-transparent text-espresso outline-none">
@@ -332,6 +330,45 @@ export default function Admin() {
               )}
             </div>
           )}
+
+          {activeTab === 'discounts' && (
+            <div className="max-w-2xl">
+              <h2 className="text-2xl font-display text-espresso mb-6">Discount Codes</h2>
+              
+              <form onSubmit={handleAddDiscount} className="flex gap-4 items-end mb-10 border-b border-espresso/10 pb-6">
+                <div className="flex-1">
+                  <label className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-espresso mb-2">Code</label>
+                  <input required type="text" value={newCode} onChange={e => setNewCode(e.target.value)} placeholder="e.g. XMAS20" className="w-full border-b border-espresso/30 bg-transparent py-2 text-sm uppercase text-espresso outline-none focus:border-espresso" />
+                </div>
+                <div className="w-32">
+                  <label className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-espresso mb-2">% Off</label>
+                  <input required type="number" min="1" max="99" value={newPct} onChange={e => setNewPct(e.target.value)} placeholder="20" className="w-full border-b border-espresso/30 bg-transparent py-2 text-sm text-espresso outline-none focus:border-espresso" />
+                </div>
+                <button type="submit" className="btn px-6 py-3 h-[42px]">Add</button>
+              </form>
+
+              {loadingDiscounts ? <p className="text-stone">Loading...</p> : (
+                <div className="space-y-4">
+                  {discounts.map(d => (
+                    <div key={d.code} className="flex items-center justify-between border-b border-espresso/10 pb-4">
+                      <div>
+                        <p className="font-display text-lg text-espresso">{d.code}</p>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-stone">{d.percentage}% off</p>
+                      </div>
+                      <div className="flex gap-4 items-center">
+                        {/* PASSING 'd.code' INSTEAD OF 'd.id' */}
+                        <button onClick={() => toggleDiscount(d.code, d.active)} className={`text-[10px] font-semibold uppercase tracking-[0.16em] px-3 py-1 border ${d.active ? 'border-sage text-sage bg-sage/10' : 'border-stone text-stone'}`}>
+                          {d.active ? 'Active' : 'Disabled'}
+                        </button>
+                        <button onClick={() => deleteDiscount(d.code)} className="text-[10px] font-semibold uppercase tracking-[0.16em] text-clay hover:underline">Delete</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
         </div>
       </div>
     </div>
