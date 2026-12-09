@@ -11,11 +11,10 @@ export default function CustomerLogin() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  // FORCE ADMIN LOGOUT IF THEY VISIT THIS PAGE
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user?.user_metadata?.role === 'admin') {
-        supabase.auth.signOut(); // Kick admin out
+        supabase.auth.signOut(); // Silently log admin out
       }
     });
   }, []);
@@ -28,12 +27,15 @@ export default function CustomerLogin() {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
     if (error) {
-      setError('Invalid email or password. Please check and try again.');
+      // Generic error for wrong email/password
+      setError('Invalid email or password.');
     } else {
       const role = data.user?.user_metadata?.role;
       if (role === 'admin') {
-        setError('Admins must use the Admin Login page.');
+        // If an admin tries to log in here, log them out and show a generic error.
+        // Do NOT tell them they are an admin.
         await supabase.auth.signOut();
+        setError('Invalid email or password.'); 
       } else {
         navigate('/'); 
       }
@@ -43,11 +45,13 @@ export default function CustomerLogin() {
 
   const handleReset = async () => {
     if (!email) return alert("Please type your email address first.");
+    // Supabase handles this securely. It will always show "If an account exists, an email has been sent."
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: 'http://localhost:5173/update-password', 
+      redirectTo: window.location.origin + '/update-password', 
     });
-    if (error) alert(error.message);
-    else alert("Password reset link sent to your email!");
+    
+    // Show generic success message regardless of whether the email exists
+    alert("If an account with that email exists, a password reset link has been sent.");
   };
 
   return (

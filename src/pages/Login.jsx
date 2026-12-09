@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
 import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
@@ -10,6 +10,15 @@ export default function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    // If a customer is logged in and goes to admin login, log them out silently
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session && session.user.user_metadata.role !== 'admin') {
+        supabase.auth.signOut();
+      }
+    });
+  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -25,8 +34,9 @@ export default function Login() {
       if (role === 'admin') {
         navigate('/admin');
       } else {
-        setError('Access denied. You are not an administrator.');
+        // If a customer tries to log in here, show generic error and log them out
         await supabase.auth.signOut(); 
+        setError('Invalid email or password.');
       }
     }
     setLoading(false);
