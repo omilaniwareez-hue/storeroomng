@@ -71,4 +71,15 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing:
   html { scroll-behavior: auto; }
   .page-enter, .rise, .spin-slow { animation: none; }
   .btn, .link-u { transition: none; }
+} 
+
+/* Mobile specific adjustments */
+@media (max-width: 768px) {
+  .btn {
+    padding: 0.9rem 1.2rem;
+    font-size: 0.65rem;
+  }
+  body {
+    font-size: 14px;
+  }
 }
