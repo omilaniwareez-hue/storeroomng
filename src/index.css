@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cream: #F9F6F0;
+  --color-sand: #EFE8DB;
+  --color-espresso: #2A2421;
+  --color-clay: #C2593F;
+  --color-sage: #4A5D4E;
+  --color-stone: #7A6F66;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --ease-soft: cubic-bezier(.2, .7, .2, 1);
+}
+
+html { scroll-behavior: smooth; }
+body {
+  background: var(--color-cream);
+  color: var(--color-espresso);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Paper grain: a barely-there texture that stops flat colour looking digital */
+body::after {
+  content: "";
+  position: fixed; inset: 0; z-index: 70; pointer-events: none;
+  opacity: .045; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+}
+
+h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.035em; }
+:focus-visible { outline: 2px solid var(--color-clay); outline-offset: 3px; }
+::selection { background: var(--color-clay); color: var(--color-cream); }
+
+/* Buttons: square-cornered, small tracked caps, colour sweeps in from the left */
+.btn {
+  display: inline-flex; align-items: center; gap: .75rem;
+  padding: 1.05rem 1.8rem;
+  font: 600 .72rem/1 var(--font-sans); letter-spacing: .16em; text-transform: uppercase;
+  color: var(--color-cream);
+  background: linear-gradient(var(--color-clay), var(--color-clay)) no-repeat left / 0% 100%, var(--color-espresso);
+  transition: background-size .5s var(--ease-soft), transform .15s;
+}
+.btn:hover { background-size: 100% 100%; }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .4; pointer-events: none; }
+
+.btn-ghost {
+  color: var(--color-espresso);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-espresso) 30%, transparent);
+  background: linear-gradient(var(--color-espresso), var(--color-espresso)) no-repeat left / 0% 100%;
+}
+.btn-ghost:hover { color: var(--color-cream); }
+
+/* Underline that draws out on hover */
+.link-u {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 100% 1px;
+  transition: background-size .45s var(--ease-soft), color .2s;
+}
+.link-u:hover { background-size: 0 1px; background-position: 100% 100%; }
+
+@keyframes pageIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.page-enter { animation: pageIn .6s var(--ease-soft) both; }
+.rise { animation: rise .9s var(--ease-soft) both; animation-delay: var(--d, 0s); }
+.spin-slow { animation: spin 22s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .page-enter, .rise, .spin-slow { animation: none; }
+  .btn, .link-u { transition: none; }
+}
