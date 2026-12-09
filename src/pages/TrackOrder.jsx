@@ -16,24 +16,23 @@ export default function TrackOrder() {
     setError('');
     setOrder(null); 
 
-    // Clean the ID strictly
     const cleanId = orderId.trim().toUpperCase();
+    const cleanPhone = phone.trim();
 
-    // We use ilike and % wildcards to ignore any hidden spaces in the database
+    // Using .like() ignores hidden spaces at the end of the string
     const { data, error } = await supabase
       .from('orders')
       .select('*')
-      .ilike('order_ref', `%${cleanId}%`);
+      .like('order_ref', `%${cleanId}%`)
+      .like('phone', `%${cleanPhone}%`);
 
     if (error) {
-      console.error(error);
+      console.error("Track Error:", error);
       setError('Something went wrong. Please try again.');
     } else if (!data || data.length === 0) {
-      setError('Order not found. Please check your Order ID.');
+      setError('Order not found. Please check your Order ID and Phone Number.');
     } else {
-      // We found the order! 
-      // We are ignoring the phone number check for now just to prove it works.
-      setOrder(data[0]);
+      setOrder(data[0]); 
     }
     setLoading(false);
   };
