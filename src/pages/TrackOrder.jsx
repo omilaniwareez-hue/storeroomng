@@ -16,16 +16,16 @@ export default function TrackOrder() {
     setError('');
     setOrder(null); 
 
-    // Clean the inputs to prevent spaces or lowercase issues
-    const searchId = orderId.trim().toUpperCase();
-    const searchPhone = phone.trim();
+    // Clean the inputs heavily so mobile keyboard quirks don't break it
+    const cleanId = orderId.trim().toUpperCase().replace(/\s+/g, '');
+    const cleanPhone = phone.trim().replace(/\s+/g, '');
 
-    // We use .ilike for the ID so it matches regardless of case, and .eq for the exact phone
+    // We use .ilike to ignore case, and we match the cleaned phone
     const { data, error } = await supabase
       .from('orders')
       .select('*')
-      .ilike('order_ref', searchId) 
-      .eq('phone', searchPhone);
+      .ilike('order_ref', cleanId) 
+      .eq('phone', cleanPhone);
 
     if (error) {
       console.error("Track Error:", error);
@@ -33,7 +33,7 @@ export default function TrackOrder() {
     } else if (!data || data.length === 0) {
       setError('Order not found. Please check your Order ID (e.g., SR-84920) and Phone Number.');
     } else {
-      setOrder(data[0]); // Successfully found the order
+      setOrder(data[0]); 
     }
     setLoading(false);
   };
