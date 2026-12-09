@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { naira } from '../data/data';
 import { ArrowLeft } from 'lucide-react';
 
@@ -8,9 +8,15 @@ export default function MyOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user?.user_metadata?.role === 'admin') {
+        navigate('/'); // Block admins from viewing customer orders
+        return;
+      }
+
       if (session) {
         setUser(session.user);
         supabase.from('orders').select('*').eq('user_id', session.user.id).order('created_at', { ascending: false }).then(({ data }) => {
@@ -23,7 +29,7 @@ export default function MyOrders() {
         setLoading(false);
       }
     });
-  }, []);
+  }, [navigate]);
 
   if (loading) return <div className="p-20 text-center font-display text-2xl">Loading...</div>;
 

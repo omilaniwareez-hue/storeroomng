@@ -16,6 +16,7 @@ export default function Profile() {
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) navigate('/customer-login');
+      else if (session.user.user_metadata.role === 'admin') navigate('/'); // Block admins
       else {
         setUser(session.user);
         setFullName(session.user.user_metadata.full_name || '');

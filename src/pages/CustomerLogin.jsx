@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
@@ -10,6 +10,15 @@ export default function CustomerLogin() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+
+  // FORCE ADMIN LOGOUT IF THEY VISIT THIS PAGE
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user?.user_metadata?.role === 'admin') {
+        supabase.auth.signOut(); // Kick admin out
+      }
+    });
+  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
