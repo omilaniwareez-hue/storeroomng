@@ -110,7 +110,12 @@ export default function Navbar() {
             <Link to="/wishlist" className={`link-u ${caps}`}>
               Saved {wishCount > 0 && <span className="text-clay ml-1">({wishCount})</span>}
             </Link>
-            <Link to={session ? "/profile" : "/customer-login"} className={`link-u ${caps}`}>Account</Link>
+            
+            {/* FIXED ACCOUNT LINK: Goes to Profile if logged in, Login if not */}
+            <Link to={session ? "/profile" : "/customer-login"} className={`link-u ${caps}`}>
+              Account
+            </Link>
+            
             <button className={`link-u ${caps}`} onClick={() => setIsCartOpen(true)}>
               Bag {cart.length > 0 && <span className="text-clay ml-1">({cart.length})</span>}
             </button>
